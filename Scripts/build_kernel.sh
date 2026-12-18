@@ -2,6 +2,8 @@
 set -euo pipefail
 
 cd "${KERNEL_DIR}"
+export KBUILD_BUILD_USER="Demoneison"
+export KBUILD_BUILD_HOST="DionaBox"
 
 defconfig_targets=()
 defconfig_paths=()
@@ -149,6 +151,24 @@ fi
 if [ "${AMNEZIAWG_SUPPORT:-false}" = "true" ]; then
   echo "CONFIG_AMNEZIAWG=y" >> "${EXTRA_CFG}"
 fi
+
+# --- Kali NetHunter (safe GKI 5.10) + BBR ---
+if [ ! -d "${KERNEL_DIR}/../nh-patches" ]; then
+  git clone --depth=1 https://github.com/wumingzhinu/kali-nethunter-kernel-patches.git "${KERNEL_DIR}/../nh-patches"
+fi
+patch -p1 -N --forward < "${KERNEL_DIR}/../nh-patches/adapted/5.10/add-wifi-injection-5.10.patch" || true
+
+cat >> "${EXTRA_CFG}" <<'EOF'
+# Kali NetHunter (safe extras, keeping CFG80211/MAC80211 as modules)
+CONFIG_USB_CONFIGFS_F_HID=y
+CONFIG_BT_RFCOMM=y
+CONFIG_BT_HIDP=y
+
+# Performance
+CONFIG_TCP_CONG_BBR=y
+CONFIG_DEFAULT_BBR=y
+CONFIG_NET_SCH_FQ=y
+EOF
 
 cat "${EXTRA_CFG}" >> out/.config
 make ${MAKE_ARGS} olddefconfig
